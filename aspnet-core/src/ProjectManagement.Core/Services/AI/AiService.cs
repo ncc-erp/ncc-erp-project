@@ -18,7 +18,7 @@ namespace ProjectManagement.Services.AI
 {
     public sealed class AiService : IAiService, ITransientDependency
     {
-        private static readonly string[] FallbackModels = { "gemini-4-hydrogen", "gpt-6-luna" };
+        private static readonly string[] FallbackModels = { "gemini-4-hydrogen", "deepseek-v4-pro"  };
 
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
         {
@@ -82,7 +82,9 @@ namespace ProjectManagement.Services.AI
 
                     _logger.LogWarning("LLM model {Model} returned empty content on attempt {Attempt}.", model, retry + 1);
                     (statusCode, body) = await SendRequestAsync(options, payload, cancellationToken);
+                    _logger.LogWarning("LLM model {Model} returned HTTP {StatusCode}.", (int)statusCode);
                     content = ParseCompletion(body);
+                    _logger.LogWarning("LLM model {Model} parse failed.");
                 }
 
                 if (statusCode == HttpStatusCode.ServiceUnavailable)
@@ -153,7 +155,6 @@ namespace ProjectManagement.Services.AI
                     throw new UserFriendlyException("The AI request timed out. Failed to generate the report.");
                 }
                 catch (Exception ex)
-                    when (ex is HttpRequestException || ex is IOException)
                 {
                     _logger.LogError(ex, "LLM request failed.");
                     throw new UserFriendlyException("Unable to connect to the LLM. Failed to generate the report.");

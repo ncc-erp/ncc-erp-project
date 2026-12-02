@@ -7,6 +7,8 @@ namespace ProjectManagement.APIs.TimesheetProjects.Dto
         public string Role { get; set; }
 
         public List<string> Descriptions { get; set; } = new List<string>();
+
+        public List<string> VietnameseDescriptions { get; set; } = new List<string>();
     }
 
     public sealed class AcceptanceReportResponseDto

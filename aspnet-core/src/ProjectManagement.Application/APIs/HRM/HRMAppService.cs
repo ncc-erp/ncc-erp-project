@@ -435,16 +435,5 @@ namespace ProjectManagement.APIs.HRM
         }
 
 
-        private void CheckSecurityCode()
-        {
-            var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = _httpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
-            if (secretCode == securityCodeHeader)
-                return;
-
-            throw new UserFriendlyException($"SecretCode does not match! {secretCode.Substring(0, secretCode.Length / 2)} != {securityCodeHeader.Substring(0, securityCodeHeader.Length / 2)}");
-        }
-       
     }
 }

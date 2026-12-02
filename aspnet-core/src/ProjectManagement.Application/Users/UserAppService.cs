@@ -360,10 +360,11 @@ namespace ProjectManagement.Users
         [HttpGet]
         public async Task<EmployeeInformationDto> GetEmployeeInformation(string email)
         {
-            //if (!CheckSecurityCode())
-            //{
-            //    throw new UserFriendlyException("SecretCode does not match!");
-            //}
+            // Returns phone number / DOB, so an anonymous caller must present X-Secret-Key.
+            if (!CheckSecurityCode())
+            {
+                throw new UserFriendlyException("SecretCode does not match!");
+            }
             if (string.IsNullOrEmpty(email))
             {
                 return null;
@@ -1037,10 +1038,8 @@ namespace ProjectManagement.Users
         {
             var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
             var header = _httpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"];
-            if (secretCode == securityCodeHeader)
-                return true;
-            return false;
+            var securityCodeHeader = header["X-Secret-Key"].ToString();
+            return !string.IsNullOrEmpty(secretCode) && secretCode == securityCodeHeader;
         }
         private async Task UpdateInfomationFromHRM(User user)
         {

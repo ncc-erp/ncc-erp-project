@@ -1,4 +1,5 @@
 ﻿using Abp.Application.Services.Dto;
+using Abp.Authorization;
 using NccCore.Paging;
 using ProjectManagement.APIs.CheckPointUsers.Dto;
 using ProjectManagement.Entities;
@@ -17,6 +18,7 @@ using ProjectManagement.Authorization.Users;
 
 namespace ProjectManagement.APIs.CheckPointUsers
 {
+    [AbpAuthorize]
     public class CheckPointUserAppService : ProjectManagementAppServiceBase
     {
         //paging của trang kết quả đánh giá

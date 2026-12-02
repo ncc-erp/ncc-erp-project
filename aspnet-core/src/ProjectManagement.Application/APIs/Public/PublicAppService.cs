@@ -27,6 +27,9 @@ using static ProjectManagement.Constants.Enum.ProjectEnum;
 
 namespace ProjectManagement.APIs.Public
 {
+    // Default: login required. Every endpoint that must be reachable without a login is marked
+    // [AbpAllowAnonymous] explicitly and, unless it is needed by the login page, checks X-Secret-Key.
+    [AbpAuthorize]
     public class PublicAppService : ProjectManagementAppServiceBase
     {
         private readonly IConfiguration _appConfiguration;
@@ -42,6 +45,9 @@ namespace ProjectManagement.APIs.Public
             _uploadFileService = uploadFileService;
         }
 
+        // Public on purpose: called by app-initializer before login. GoogleClientAppId is needed to render
+        // Google sign-in on the login page and TimesheetURI is a host the browser calls directly anyway.
+        [AbpAllowAnonymous]
         [HttpGet]
         public async Task<GetURIDto> GetConfigUri()
         {
@@ -56,6 +62,7 @@ namespace ProjectManagement.APIs.Public
         [HttpGet]
         public List<UserInOutProject> GetTempUsersInOutProjectHistory(string projectCode)
         {
+            CheckSecurityCode();
             var projectId = GetProjectIdByCode(projectCode);
 
             if (projectId == default)
@@ -103,6 +110,7 @@ namespace ProjectManagement.APIs.Public
         [HttpGet]
         public List<string> GetCurrentTempEmailsInProject(string projectCode)
         {
+            CheckSecurityCode();
             var projectId = GetProjectIdByCode(projectCode);
 
             if (projectId == default)
@@ -126,6 +134,7 @@ namespace ProjectManagement.APIs.Public
         [HttpGet]
         public List<CurrentTempProjectUserDto> GetAllCurrentTempProjectUser()
         {
+            CheckSecurityCode();
             var results = WorkScope.GetAll<ProjectUser>()
                     .Where(s => s.User.UserType != UserType.FakeUser)
                     .Where(s => s.Status == ProjectUserStatus.Present)
@@ -177,9 +186,11 @@ namespace ProjectManagement.APIs.Public
             return new OkObjectResult(result);
         }
 
+        [AbpAllowAnonymous]
         [HttpGet]
         public List<BaseUserInfo> GetAllUser()
         {
+            CheckSecurityCode();
             return WorkScope.GetAll<User>().Select(x => new BaseUserInfo()
             {
                 UserType = x.UserType,
@@ -190,9 +201,11 @@ namespace ProjectManagement.APIs.Public
             }).ToList();
         }
 
+        [AbpAllowAnonymous]
         [HttpGet]
         public List<PMOfUserDto> GetPMOfUser(string email)
         {
+            CheckSecurityCode();
             var userId = GetUserIdByEmail(email);
 
             if (userId == default)
@@ -209,14 +222,12 @@ namespace ProjectManagement.APIs.Public
         [AbpAllowAnonymous]
         public GetResultConnectDto CheckConnect()
         {
-            var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = _httpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
             var result = new GetResultConnectDto();
-            if (secretCode != securityCodeHeader)
+            if (!IsValidSecurityCode())
             {
+                // Do not echo the received header or any part of the configured secret.
                 result.IsConnected = false;
-                result.Message = $"SecretCode does not match: " + securityCodeHeader + " != ***" + secretCode.Substring(secretCode.Length - 3);
+                result.Message = "SecretCode does not match!";
                 return result;
             }
             result.IsConnected = true;
@@ -228,6 +239,7 @@ namespace ProjectManagement.APIs.Public
         [AbpAllowAnonymous]
         public List<PMsOfUsersDto> GetListPMsOfUsers(List<string> emails)
         {
+            CheckSecurityCode();
             var result = WorkScope.GetAll<ProjectUser>()
                 .Where(x => emails.Contains(x.User.EmailAddress))
                 .Where(s => s.Status == ProjectUserStatus.Present && s.AllocatePercentage > 0)
@@ -259,6 +271,7 @@ namespace ProjectManagement.APIs.Public
         [AllowAnonymous]
         public async Task<LateReportPMDto> GetWeeklyReportSendTimeSlots()
         {
+            CheckSecurityCode();
             // Get the active weekly PMReport
             var activePMReport = await WorkScope.GetAll<PMReport>()
                 .Where(x => x.IsActive && x.Type == PMReportType.Weekly)
@@ -320,6 +333,7 @@ namespace ProjectManagement.APIs.Public
         [AllowAnonymous]
         public async Task<List<PunishmentRecordsDto>> GetPunishments(int month, int year)
         {
+            CheckSecurityCode();
             var filePath = await WorkScope.GetAll<Punishment>()
                  .Where(s => s.Month == month && s.Year == year)
                  .Select(s => s.FilePath)

@@ -38,6 +38,7 @@ using Range = Aspose.Cells.Range;
 
 namespace ProjectManagement.APIs.ProjectProcessResults
 {
+    [AbpAuthorize]
     public class ProjectProcessResultAppService : ProjectManagementAppServiceBase
     {
         private readonly CommonManager _commonManager;
@@ -174,6 +175,7 @@ namespace ProjectManagement.APIs.ProjectProcessResults
             }
         }
 
+        [AbpAuthorize(PermissionNames.Audits_Results)]
         public async Task<List<GetAllProjectProcessResultDto>> GetAll(InputToGetAll input)
         {
             var mapPMIdToFullName = WorkScope.GetAll<User>()
@@ -475,7 +477,8 @@ namespace ProjectManagement.APIs.ProjectProcessResults
             return listCriteria.Select(x => new Tuple<string, bool, long>(x.Code, x.IsLeaf, x.Id)).ToList();
         }
 
-        public async Task<AuditScoreDto> GetAuditScore()
+        // Internal helper: private so it is not exposed as an HTTP endpoint.
+        private async Task<AuditScoreDto> GetAuditScore()
         {
             var json = await SettingManager.GetSettingValueForApplicationAsync(AppSettingNames.ScoreAudit);
 
@@ -944,6 +947,8 @@ namespace ProjectManagement.APIs.ProjectProcessResults
             return result.GetGridResultSync(result, input);
         }
 
+        // Used by both the Download template and Import result dialogs of the Audit result page.
+        [AbpAuthorize(PermissionNames.Audits_Results)]
         [HttpGet]
         public async Task<List<GetAllPagingProjectProcessCriteriaDto>> GetProjectToImportResult()
         {
@@ -962,7 +967,8 @@ namespace ProjectManagement.APIs.ProjectProcessResults
                 }).ToListAsync();
         }
 
-        public async Task<int> GetScoreByProjectScoreKPIStatus(NCStatus status)
+        // Internal helper: private so it is not exposed as an HTTP endpoint.
+        private async Task<int> GetScoreByProjectScoreKPIStatus(NCStatus status)
         {
             AuditScoreDto auditScoreDto = await GetAuditScore();
 
@@ -997,6 +1003,7 @@ namespace ProjectManagement.APIs.ProjectProcessResults
             await WorkScope.UpdateAsync(item);
         }
 
+        [AbpAuthorize(PermissionNames.Audits_Results)]
         [HttpGet]
         public async Task<List<GetPMDto>> GetPMProcessResultInfors()
         {
@@ -1012,6 +1019,7 @@ namespace ProjectManagement.APIs.ProjectProcessResults
             return listPM;
         }
 
+        [AbpAuthorize(PermissionNames.Audits_Results)]
         [HttpGet]
         public async Task<List<GetClientDto>> GetClientProcessResultInfors()
         {

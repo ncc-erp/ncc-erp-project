@@ -18,8 +18,7 @@ using System.Threading.Tasks;
 
 namespace ProjectManagement.APIs.TimeSheets
 {
-    /*  [AbpAuthorize]*/
-
+    [AbpAuthorize]
     public class TimeSheetAppService : ProjectManagementAppServiceBase
     {
         private ProjectTimesheetManager _timesheetManager;
@@ -292,6 +291,7 @@ namespace ProjectManagement.APIs.TimeSheets
         [HttpPost]
         public async Task UpdateAvatarFromTimesheet(UpdateAvatarDto input)
         {
+            CheckSecurityCode();
             if (string.IsNullOrEmpty(input.AvatarPath))
             {
                 Logger.Error($"user with {input.AvatarPath} is null or empty");
@@ -309,9 +309,12 @@ namespace ProjectManagement.APIs.TimeSheets
             await WorkScope.UpdateAsync(user);
         }
 
+        // Server-to-server (no frontend caller): requires X-Secret-Key instead of a user login.
+        [AbpAllowAnonymous]
         [HttpGet]
         public List<GetProjectPMNameDto> GetListPMByProjectCode()
         {
+            CheckSecurityCode();
             return WorkScope.GetAll<Project>()
                 .Select(x => new GetProjectPMNameDto
                 {

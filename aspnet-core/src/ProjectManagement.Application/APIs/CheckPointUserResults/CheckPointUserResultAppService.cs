@@ -1,4 +1,5 @@
-﻿using Abp.UI;
+﻿using Abp.Authorization;
+using Abp.UI;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NccCore.Extension;
@@ -14,6 +15,7 @@ using static ProjectManagement.Constants.Enum.ProjectEnum;
 
 namespace ProjectManagement.APIs.RequestLevel
 {
+    [AbpAuthorize]
     public class CheckPointUserResultAppService : ProjectManagementAppServiceBase
     {
         [HttpPost]

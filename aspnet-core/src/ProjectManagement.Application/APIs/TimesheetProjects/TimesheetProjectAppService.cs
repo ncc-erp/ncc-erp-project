@@ -747,7 +747,7 @@ namespace ProjectManagement.APIs.TimesheetProjects
             _logger.LogInformation("Downloading timesheet file...");
             var bytes = await _uploadFileService.DownloadTimesheetFileAsync(timesheet.FilePath);
             _logger.LogInformation("Download timesheet file successfully");
-            var dataFile = _exportAcceptanceReportHelper.ReadTimesheetFile(bytes, timesheet.FilePath, cancellationToken);
+            var dataFile = _exportAcceptanceReportHelper.ReadTimesheetFile(bytes, timesheet.FilePath);
             _logger.LogInformation("Read timesheet file successfully");
             string aiResponse;
             try
@@ -766,7 +766,7 @@ namespace ProjectManagement.APIs.TimesheetProjects
             var reportItems = ParseAiResponse(aiResponse);
             _logger.LogInformation("Parse AI response completed successfully");
 
-            if (reportItems == null || !_exportAcceptanceReportHelper.ValidateAiResponse(reportItems).IsValid)
+            if (reportItems == null || !_exportAcceptanceReportHelper.ValidateAiResponse(reportItems, input.Language).IsValid)
             {
                 _logger.LogWarning("Validate AI response failed");
                 throw new UserFriendlyException("AI couldn't generate a valid acceptance report. Please try again.");
@@ -776,7 +776,8 @@ namespace ProjectManagement.APIs.TimesheetProjects
             var webRootPath = _hostingEnvironment.WebRootPath;
             if (string.IsNullOrWhiteSpace(webRootPath))
                 webRootPath = Path.Combine(_hostingEnvironment.ContentRootPath, "wwwroot");
-            var templateFilePath = Path.Combine(webRootPath, "template", "AcceptanceReport.docx");
+            var templateFilePath = Path.Combine(webRootPath, "template",
+                ExportAcceptanceReportHelper.GetTemplateFileName(input.Language));
 
             if (!File.Exists(templateFilePath))
                 throw new UserFriendlyException("Acceptance Report template was not found.");

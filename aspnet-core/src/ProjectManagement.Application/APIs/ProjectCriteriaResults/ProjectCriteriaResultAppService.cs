@@ -14,6 +14,7 @@ using static ProjectManagement.Constants.Enum.ProjectEnum;
 
 namespace ProjectManagement.APIs.ProjectCriteriaResults
 {
+    [AbpAuthorize]
     public class ProjectCriteriaResultAppService : ProjectManagementAppServiceBase
     {
         [AbpAuthorize(

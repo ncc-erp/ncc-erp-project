@@ -7,10 +7,12 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using static ProjectManagement.Constants.Enum.ProjectEnum;
 using Abp.UI;
+using Abp.Authorization;
 using System;
 
 namespace ProjectManagement.APIs.CheckPointUserDetails
 {
+    [AbpAuthorize]
     public class CheckPointUserDetailAppService : ProjectManagementAppServiceBase
     {
         [HttpGet]

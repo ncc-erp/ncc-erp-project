@@ -66,16 +66,6 @@ namespace ProjectManagement.APIs.HRMv2
             user.AvatarPath = input.AvatarPath;
             await WorkScope.UpdateAsync(user);
         }
-        private void CheckSecurityCode()
-        {
-            var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = _httpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
-            if (secretCode == securityCodeHeader)
-                return;
-
-            throw new UserFriendlyException($"SecretCode does not match: ProjectCode: {secretCode.Substring(secretCode.Length - 3)} != {securityCodeHeader}");
-        }
         private async Task<ProjectManagement.Entities.Branch> GetBranchByCode(string code)
         {
             var branch = await WorkScope.GetAll<ProjectManagement.Entities.Branch>().Where(s => s.Code == code).FirstOrDefaultAsync();

@@ -185,7 +185,7 @@ namespace ProjectManagement.Configuration
             return input;
         }
 
-        [AbpAllowAnonymous]
+        // Only used by the weekly report page (logged-in): falls back to the class-level [AbpAuthorize].
         [HttpGet]
         public async Task<WeeklyReportSettingDto> GetTimeCountDown()
         {
@@ -465,6 +465,8 @@ namespace ProjectManagement.Configuration
             }
         }
 
+        // Public on purpose: app-initializer loads it before login to build the Mezon OAuth login link.
+        // It is an OAuth client id, which is public by design.
         [AllowAnonymous]
         [HttpGet]
         public async Task<string> GetMezonAppId()

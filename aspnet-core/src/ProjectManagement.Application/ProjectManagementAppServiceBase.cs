@@ -80,15 +80,24 @@ namespace ProjectManagement
                  .Where(x => emails.Contains(x.EmailAddress))
                  .ToList();
         }
-        protected void CheckSecurityCode()
+        /// <summary>
+        /// True when the request carries the X-Secret-Key header matching the configured security code.
+        /// Used by server-to-server endpoints (Timesheet, HRM, Mezon bot...) that are called without a user login.
+        /// </summary>
+        protected bool IsValidSecurityCode()
         {
             var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = HttpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
-            if (secretCode == securityCodeHeader)
+            var securityCodeHeader = HttpContextAccessor.HttpContext?.Request.Headers["X-Secret-Key"].ToString();
+            return !string.IsNullOrEmpty(secretCode) && secretCode == securityCodeHeader;
+        }
+
+        protected void CheckSecurityCode()
+        {
+            if (IsValidSecurityCode())
                 return;
 
-            throw new UserFriendlyException($"SecretCode does not match! {secretCode.Substring(secretCode.Length - 3)} != {securityCodeHeader}");
+            // Never echo any part of the configured secret or the received header back to the caller.
+            throw new UserFriendlyException("SecretCode does not match!");
         }
     }
 }

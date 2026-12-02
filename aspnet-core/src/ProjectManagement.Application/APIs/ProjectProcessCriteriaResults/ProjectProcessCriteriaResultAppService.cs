@@ -5,11 +5,9 @@ using Abp.UI;
 using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Newtonsoft.Json.Linq;
 using ProjectManagement.APIs.ProcessCriterias.Dto;
 using ProjectManagement.APIs.ProjectProcessCriteriaResults.Dto;
 using ProjectManagement.Authorization;
-using ProjectManagement.Configuration;
 using ProjectManagement.Configuration.Dto;
 using ProjectManagement.Entities;
 using ProjectManagement.Helper;
@@ -24,6 +22,7 @@ using static ProjectManagement.Constants.Enum.ProjectEnum;
 
 namespace ProjectManagement.APIs.ProjectProcessCriteriaResults
 {
+    [AbpAuthorize]
     public class ProjectProcessCriteriaResultAppService : ProjectManagementAppServiceBase
     {
         private readonly IRepository<ProjectProcessCriteriaResult, long> _projectProcessCriteriaResultRepository;
@@ -67,55 +66,6 @@ namespace ProjectManagement.APIs.ProjectProcessCriteriaResults
                 throw new UserFriendlyException($"Cannot found any project process criteria result with Id = {Id}");
             }
             await WorkScope.DeleteAsync(projectProcessCriteriaResultExist);
-        }
-
-        public async Task<int> GetScoreByProjectScoreKPIStatus(NCStatus status)
-        {
-            AuditScoreDto auditScoreDto = await GetAuditScore();
-
-            switch (status)
-            {
-                case NCStatus.NC:
-                    {
-                        return auditScoreDto.PROJECT_PROCESS_CRITERIA_RESULT_STATUS_NC;
-                    }
-                case NCStatus.OB:
-                    {
-                        return auditScoreDto.PROJECT_PROCESS_CRITERIA_RESULT_STATUS_OB;
-                    }
-                case NCStatus.RE:
-                    {
-                        return auditScoreDto.PROJECT_PROCESS_CRITERIA_RESULT_STATUS_RE;
-                    }
-                case NCStatus.EX:
-                    {
-                        return auditScoreDto.PROJECT_PROCESS_CRITERIA_RESULT_STATUS_EX;
-                    }
-            }
-            return -1;
-        }
-
-        public async Task<AuditScoreDto> GetAuditScore()
-        {
-            var json = await SettingManager.GetSettingValueForApplicationAsync(AppSettingNames.ScoreAudit);
-
-            if (string.IsNullOrEmpty(json))
-            {
-                return null;
-            }
-
-            var jObject = JObject.Parse(json);
-
-            return new AuditScoreDto
-            {
-                GIVEN_SCORE = jObject[nameof(AuditScoreDto.GIVEN_SCORE)].Value<int>(),
-                PROJECT_SCORE_WHEN_STATUS_GREEN = jObject[nameof(AuditScoreDto.PROJECT_SCORE_WHEN_STATUS_GREEN)].Value<int>(),
-                PROJECT_SCORE_WHEN_STATUS_AMBER = jObject[nameof(AuditScoreDto.PROJECT_SCORE_WHEN_STATUS_AMBER)].Value<int>(),
-                PROJECT_PROCESS_CRITERIA_RESULT_STATUS_NC = jObject[nameof(AuditScoreDto.PROJECT_PROCESS_CRITERIA_RESULT_STATUS_NC)].Value<int>(),
-                PROJECT_PROCESS_CRITERIA_RESULT_STATUS_OB = jObject[nameof(AuditScoreDto.PROJECT_PROCESS_CRITERIA_RESULT_STATUS_OB)].Value<int>(),
-                PROJECT_PROCESS_CRITERIA_RESULT_STATUS_RE = jObject[nameof(AuditScoreDto.PROJECT_PROCESS_CRITERIA_RESULT_STATUS_RE)].Value<int>(),
-                PROJECT_PROCESS_CRITERIA_RESULT_STATUS_EX = jObject[nameof(AuditScoreDto.PROJECT_PROCESS_CRITERIA_RESULT_STATUS_EX)].Value<int>()
-            };
         }
 
         [AbpAuthorize()]

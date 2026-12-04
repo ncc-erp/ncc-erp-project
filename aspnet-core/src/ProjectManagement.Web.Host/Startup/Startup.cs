@@ -189,8 +189,29 @@ namespace ProjectManagement.Web.Host.Startup
                 options.DisplayRequestDuration(); // Controls the display of the request duration (in milliseconds) for "Try it out" requests.  
             }); // URL: /swagger
 
-            // Hangfire Dashboard
-            app.UseHangfireDashboard();
+            UseProtectedHangfireDashboard(app, loggerFactory);
+        }
+
+        // Serves the Hangfire Dashboard behind Basic authentication, and only when credentials are configured.
+        private void UseProtectedHangfireDashboard(IApplicationBuilder app, ILoggerFactory loggerFactory)
+        {
+            var username = _appConfiguration["Hangfire:Dashboard:Username"];
+            var password = _appConfiguration["Hangfire:Dashboard:Password"];
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            {
+                loggerFactory.CreateLogger<Startup>().LogWarning(
+                    "Hangfire dashboard is disabled: set Hangfire:Dashboard:Username and Hangfire:Dashboard:Password to enable it.");
+                return;
+            }
+
+            // Read-only unless turned off: Hangfire then hides Trigger/Requeue/Delete and rejects those commands with 401.
+            var isReadOnly = _appConfiguration.GetValue("Hangfire:Dashboard:IsReadOnly", true);
+
+            app.UseHangfireDashboard("/hangfire", new DashboardOptions
+            {
+                Authorization = new[] { new HangfireDashboardAuthorizationFilter(username, password) },
+                IsReadOnlyFunc = _ => isReadOnly
+            });
         }
         void CreateAWSCredentialProfile()
         {

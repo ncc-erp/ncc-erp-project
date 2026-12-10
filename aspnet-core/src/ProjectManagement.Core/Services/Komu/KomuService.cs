@@ -1,6 +1,7 @@
-﻿using Abp.Runtime.Session;
+using Abp.Runtime.Session;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Newtonsoft.Json.Linq;
 using ProjectManagement.Constants;
 using ProjectManagement.Services.Komu.KomuDto;
 using ProjectManagement.Utils;
@@ -108,6 +109,15 @@ namespace ProjectManagement.Services.Komu
                 logger.LogInformation("_enableSendToKomu=false => stop");
             }
             await PostAsync<dynamic>(KomuUrlConstant.KOMU_USER_ONLY, new { message = input.Message, username = input.UserName });
+        }
+
+        public void NotifyToMezonUserId(string mezonUserId, string message)
+        {
+            if (!_enableSendToKomu)
+            {
+                logger.LogInformation("_enableSendToKomu=false => stop");
+            }
+            Post(KomuUrlConstant.KOMU_USER_ONLY, new { message, userId = mezonUserId.Trim(), options = new JObject() });
         }
     }
 }

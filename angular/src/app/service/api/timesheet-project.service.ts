@@ -7,6 +7,15 @@ import { BaseApiService } from './base-api.service';
 import { ApiResponse } from '../model/api-response.dto';
 import { ResponseResultProjectDto } from '../model/responseResultProject.dto'
 import { TimesheetInfoDto } from '../model/timesheet.dto';
+
+export interface AcceptanceReportStatus {
+  exportId: string;
+  status: 'Queued' | 'Processing' | 'Ready' | 'Failed';
+  fileName?: string;
+  downloadUrl?: string;
+  errorMessage?: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -61,10 +70,17 @@ export class TimesheetProjectService extends BaseApiService {
   public GetTimesheetFile(id: any): Observable<any> {
     return this.http.get<any>(this.rootUrl + '/DownloadFileTimesheetProject?timesheetProjectId=' + id);
   }
-  public exportAcceptanceReport(timesheetProjectId: number, language: 'en' | 'vn'): Observable<ApiResponse<{ fileName: string; base64: string; fileType: string }>> {
-    return this.http.post<ApiResponse<{ fileName: string; base64: string; fileType: string }>>(
-      this.rootUrl + '/ExportAcceptanceReport', { timesheetProjectId, language });
+  public exportAcceptanceReport(timesheetProjectId: number, language: 'en' | 'vn', userId: number): Observable<ApiResponse<AcceptanceReportStatus>> {
+    return this.http.post<ApiResponse<AcceptanceReportStatus>>(
+      this.rootUrl + '/ExportAcceptanceReport', { timesheetProjectId, language, userId });
   }
+
+  public getAcceptanceReportStatus(exportId: string): Observable<ApiResponse<AcceptanceReportStatus>> {
+    return this.http.get<ApiResponse<AcceptanceReportStatus>>(this.rootUrl + '/GetAcceptanceReportStatus', {
+      params: new HttpParams().set('exportId', exportId)
+    });
+  }
+
   public getClient(id: any): Observable<any> {
     return this.http.get<any>(this.rootUrl + '/ViewInvoice?timesheetId=' + id);
   }

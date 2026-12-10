@@ -1,14 +1,22 @@
-﻿using Abp.Authorization;
+using Abp.Runtime.Session;
+using Abp.Auditing;
+using Abp.Web.Models;
+using Amazon.S3;
+using Hangfire;
+using Hangfire.States;
+using Abp.Authorization;
 using Abp.BackgroundJobs;
 using Abp.Collections.Extensions;
 using Abp.Configuration;
 using Abp.Domain.Repositories;
+using Abp.Domain.Uow;
 using Abp.UI;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Internal;
-using Microsoft.Extensions.Logging;
 using NccCore.Extension;
 using NccCore.Paging;
 using NccCore.Uitls;
@@ -38,7 +46,6 @@ using ProjectManagement.Services.Komu.KomuDto;
 using ProjectManagement.Services.ProjectTimesheet;
 using ProjectManagement.Services.Timesheet;
 using ProjectManagement.Services.Timesheet.Dto;
-using ProjectManagement.Services.AI;
 using ProjectManagement.UploadFilesService;
 using ProjectManagement.Utils;
 using System;
@@ -46,8 +53,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Text;
-using TextJson = System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using static ProjectManagement.Constants.Enum.ProjectEnum;
@@ -68,9 +75,9 @@ namespace ProjectManagement.APIs.TimesheetProjects
         private readonly ExchangeRateService _exchangeRateService = new ExchangeRateService();
         private readonly ReactiveTimesheetProject _reactiveTimesheetProject;
         private readonly IRepository<BackgroundJobInfo, long> _storeJob;
-        private readonly IAiService _aiService;
-        private readonly ExportAcceptanceReportHelper _exportAcceptanceReportHelper;
-        private readonly ILogger<TimesheetProjectAppService> _logger;
+        private readonly IBackgroundJobClient _jobs;
+        private readonly JobStorage _jobsStorage;
+        private readonly TimesheetProjectWorkerService _reportWorker;
 
         public TimesheetProjectAppService(
             IWebHostEnvironment environment,
@@ -82,9 +89,8 @@ namespace ProjectManagement.APIs.TimesheetProjects
             UploadFileService uploadFileService,
             ReactiveTimesheetProject activeTimesheetProject,
             IRepository<BackgroundJobInfo, long> storeJob,
-            IAiService aiService,
-            ExportAcceptanceReportHelper exportAcceptanceReportHelper,
-            ILogger<TimesheetProjectAppService> logger)
+            IBackgroundJobClient jobs, JobStorage jobsStorage,
+            TimesheetProjectWorkerService reportWorker)
         {
             _hostingEnvironment = environment;
             _financeService = financeService;
@@ -95,9 +101,9 @@ namespace ProjectManagement.APIs.TimesheetProjects
             _uploadFileService = uploadFileService;
             _reactiveTimesheetProject = activeTimesheetProject;
             _storeJob = storeJob;
-            _aiService = aiService;
-            _exportAcceptanceReportHelper = exportAcceptanceReportHelper;
-            _logger = logger;
+            _jobs = jobs;
+            _jobsStorage = jobsStorage;
+            _reportWorker = reportWorker;
         }
 
         [HttpGet]
@@ -731,106 +737,39 @@ namespace ProjectManagement.APIs.TimesheetProjects
         }
 
         [HttpPost]
-        public async Task<FileBase64Dto> ExportAcceptanceReport(AcceptanceReportRequest input, CancellationToken cancellationToken)
+        public async Task<IActionResult> ExportAcceptanceReport(AcceptanceReportRequest input)
         {
-            if (input == null || input.TimesheetProjectId <= 0)
-                throw new UserFriendlyException("Invalid TimesheetProjectId.");
-
-            var instructions = ExportAcceptanceReportHelper.GetInstructions(input.Language);
-
-            var timesheet = await WorkScope.GetAll<TimesheetProject>()
-                .Where(x => x.Id == input.TimesheetProjectId)
-                .Select(x => new { x.FilePath, x.Project.Name, x.Timesheet.Year, x.Timesheet.Month })
-                .FirstOrDefaultAsync();
-            if (timesheet == null) throw new UserFriendlyException("The timesheet was not found.");
-            if (string.IsNullOrWhiteSpace(timesheet.FilePath)) throw new UserFriendlyException("Project doesn't have Timesheet File.");
-            _logger.LogInformation("Downloading timesheet file...");
-            var bytes = await _uploadFileService.DownloadTimesheetFileAsync(timesheet.FilePath);
-            _logger.LogInformation("Download timesheet file successfully");
-            var dataFile = _exportAcceptanceReportHelper.ReadTimesheetFile(bytes, timesheet.FilePath);
-            _logger.LogInformation("Read timesheet file successfully");
-            string aiResponse;
-            try
+            return new ObjectResult(await QueueAcceptanceReportAsync(input))
             {
-                _logger.LogInformation("Generate AI response...");
-                aiResponse = await _aiService.GenerateAsync(instructions, $"DATA_BEGIN{dataFile}DATA_END", cancellationToken);
-                _logger.LogInformation("Generate AI response completed");
-            }
-            catch
-            {
-                _logger.LogError("Generate AI response failed");
-                throw;
-            }
-            _logger.LogInformation("Generate AI response successfully");
-            _logger.LogInformation("Parse AI response...");
-            var reportItems = ParseAiResponse(aiResponse);
-            _logger.LogInformation("Parse AI response completed successfully");
-
-            if (reportItems == null || !_exportAcceptanceReportHelper.ValidateAiResponse(reportItems, input.Language).IsValid)
-            {
-                _logger.LogWarning("Validate AI response failed");
-                throw new UserFriendlyException("AI couldn't generate a valid acceptance report. Please try again.");
-            }
-            _logger.LogInformation("Validate AI response successfully");
-
-            var webRootPath = _hostingEnvironment.WebRootPath;
-            if (string.IsNullOrWhiteSpace(webRootPath))
-                webRootPath = Path.Combine(_hostingEnvironment.ContentRootPath, "wwwroot");
-            var templateFilePath = Path.Combine(webRootPath, "template",
-                ExportAcceptanceReportHelper.GetTemplateFileName(input.Language));
-
-            if (!File.Exists(templateFilePath))
-                throw new UserFriendlyException("Acceptance Report template was not found.");
-
-            var templateBytes = await File.ReadAllBytesAsync(templateFilePath, cancellationToken);
-
-            byte[] reportBytes;
-            try
-            {
-                _logger.LogInformation("Build acceptance report...");
-                reportBytes = _exportAcceptanceReportHelper.BuildAcceptanceReport(templateBytes, reportItems, input.Language);
-                _logger.LogInformation("Build acceptance report completed");
-            }
-            catch
-            {
-                _logger.LogError("Build acceptance report failed");
-                throw;
-            }
-            _logger.LogInformation("Build acceptance report successfully");
-
-            var safeName = new string((timesheet.Name ?? "Project")
-                .Take(80)
-                .Select(c => char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_')
-                .ToArray());
-
-            if (string.IsNullOrWhiteSpace(safeName)) safeName = "Project";
-            return new FileBase64Dto
-            {
-                FileName = $"BBNT_{safeName}_{timesheet.Year}_{timesheet.Month:00}{(input.Language == "en" ? "_en" : string.Empty)}.docx",
-                FileType = MimeTypeNames.ApplicationVndOpenxmlformatsOfficedocumentWordprocessingmlDocument,
-                Base64 = Convert.ToBase64String(reportBytes)
+                StatusCode = StatusCodes.Status202Accepted
             };
         }
 
-        private List<AcceptanceReportDto> ParseAiResponse(string aiResponse)
+        [HttpGet]
+        public Task<AcceptanceReportStatusDto> GetAcceptanceReportStatus(string exportId, CancellationToken cancellationToken)
+        {
+            return ReadAcceptanceReportStatusAsync(exportId, cancellationToken);
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<IActionResult> DownloadAcceptanceReportFile([FromQuery] string filePath)
         {
             try
             {
-                if (string.IsNullOrWhiteSpace(aiResponse))
-                    throw new TextJson.JsonException();
-
-                var response = TextJson.JsonSerializer.Deserialize<AcceptanceReportResponseDto>(
-                    aiResponse,
-                    new TextJson.JsonSerializerOptions
-                    {
-                        PropertyNameCaseInsensitive = true
-                    });
-                return response?.Items;
+                var data = await _uploadFileService.DownloadAcceptanceReportFileAsync(filePath);
+                return new FileContentResult(data, MimeTypeNames.ApplicationVndOpenxmlformatsOfficedocumentWordprocessingmlDocument)
+                {
+                    FileDownloadName = Path.GetFileName(filePath)
+                };
             }
-            catch (TextJson.JsonException)
+            catch (AmazonS3Exception error)
             {
-                _logger.LogWarning("Parse AI response failed");
-                throw new UserFriendlyException("AI couldn't generate a valid acceptance report. Please try again.");
+                return new NotFoundResult();
+            }
+            catch (FileNotFoundException)
+            {
+                return new NotFoundResult();
             }
         }
 
@@ -2187,5 +2126,74 @@ namespace ProjectManagement.APIs.TimesheetProjects
                 await WorkScope.UpdateAsync(item);
             }
         }
+
+        private async Task<AcceptanceReportStatusDto> QueueAcceptanceReportAsync(AcceptanceReportRequest input)
+        {
+            if (input == null || input.TimesheetProjectId <= 0)
+                throw new UserFriendlyException("Invalid TimesheetProjectId.");
+
+            if (input.UserId <= 0 || input.UserId != AbpSession.UserId)
+                throw new AbpAuthorizationException("The requester must be the current user.");
+
+            ExportAcceptanceReportHelper.GetTemplateFileName(input.Language);
+            var source = await _reportWorker.FindReportSourceAsync(input.TimesheetProjectId, input.UserId);
+            if (source == null || source.TenantId != AbpSession.TenantId)
+                throw new AbpAuthorizationException("The timesheet project is not available.");
+            if (string.IsNullOrWhiteSpace(source.FilePath))
+                throw new UserFriendlyException("The project does not have a timesheet file.");
+
+            var work = new AcceptanceReportWork(input.UserId, input.TimesheetProjectId,
+                input.Language);
+            var exportId = _jobs.Enqueue<TimesheetProjectWorkerService>(job => job.RunAcceptanceReportAsync(work, null, CancellationToken.None));
+            if (exportId == null)
+                throw new UserFriendlyException("Could not queue the acceptance report. Please try again.");
+
+            return new AcceptanceReportStatusDto { ExportId = exportId, Status = "Queued" };
+        }
+
+        private async Task<AcceptanceReportStatusDto> ReadAcceptanceReportStatusAsync(string exportId, CancellationToken cancellationToken)
+        {
+            using var connection = _jobsStorage.GetConnection();
+            var data = string.IsNullOrWhiteSpace(exportId) ? null : connection.GetJobData(exportId);
+            var work = data?.Job?.Type == typeof(TimesheetProjectWorkerService) &&
+                data.Job.Method.Name == nameof(TimesheetProjectWorkerService.RunAcceptanceReportAsync) ? data.Job.Args[0] as AcceptanceReportWork : null;
+            if (work == null || work.UserId != AbpSession.UserId)
+                throw new AbpAuthorizationException("The acceptance report is not available.");
+
+            var source = await _reportWorker.FindReportSourceAsync(work.TimesheetProjectId, work.UserId);
+            if (source == null || source.TenantId != AbpSession.TenantId)
+                throw new AbpAuthorizationException("The acceptance report is not available.");
+
+            var ready = connection.GetJobParameter(exportId, TimesheetProjectWorkerService.ReadyParameter) == "true";
+            var state = "Queued";
+            if (ready)
+                state = "Ready";
+            else if (data.State == FailedState.StateName || data.State == DeletedState.StateName ||
+                data.State == SucceededState.StateName)
+                state = "Failed";
+            else if (data.State == ProcessingState.StateName)
+                state = "Processing";
+            var result = new AcceptanceReportStatusDto
+            {
+                ExportId = exportId,
+                Status = state,
+                Stage = JsonConvert.DeserializeObject<string>(
+                    connection.GetJobParameter(exportId, TimesheetProjectWorkerService.StageParameter) ?? "null")
+            };
+            if (state == "Failed")
+                result.ErrorMessage = JsonConvert.DeserializeObject<string>(
+                    connection.GetJobParameter(exportId, TimesheetProjectWorkerService.ErrorParameter) ?? "null");
+            if (!ready)
+                return result;
+
+            result.DownloadUrl = JsonConvert.DeserializeObject<string>(
+                connection.GetJobParameter(exportId, TimesheetProjectWorkerService.DownloadParameter) ?? "null");
+            result.FileName = JsonConvert.DeserializeObject<string>(
+                connection.GetJobParameter(exportId, TimesheetProjectWorkerService.ReportFileNameParameter) ?? "null");
+            if (string.IsNullOrWhiteSpace(result.DownloadUrl))
+                result.Status = "Failed";
+            return result;
+        }
+
     }
 }

@@ -2,7 +2,6 @@ import { MatMenuTrigger } from '@angular/material/menu';
 import { ViewBillComponent } from './view-bill/view-bill.component';
 import { PERMISSIONS_CONSTANT } from '@app/constant/permission.constant';
 import { TimesheetProjectService } from '@app/service/api/timesheet-project.service';
-import { FileHandlerService } from '@app/service/utility/file-handler.service';
 import { CreateEditTimesheetDetailComponent } from './create-edit-timesheet-detail/create-edit-timesheet-detail.component';
 import { ExportInvoiceComponent } from './export-invoice/export-invoice.component';
 import { ActivatedRoute } from '@angular/router';
@@ -10,7 +9,7 @@ import { TimesheetDetailDto,TotalAmountByCurrencyDto} from './../../../service/m
 import { Component, OnInit, Injector, ViewChild, ViewChildren, QueryList, ChangeDetectorRef } from '@angular/core';
 import { InputFilterDto } from '@shared/filter/filter.component';
 import { TimesheetService } from '@app/service/api/timesheet.service'
-import { catchError, finalize, takeUntil } from 'rxjs/operators';
+import { catchError, finalize } from 'rxjs/operators';
 import { MatDialog } from '@angular/material/dialog';
 import { ImportFileTimesheetDetailComponent } from './import-file-timesheet-detail/import-file-timesheet-detail.component';
 import * as FileSaver from 'file-saver';
@@ -177,8 +176,7 @@ export class TimesheetDetailComponent extends PagedListingComponentBase<Timeshee
     private userService: UserService,
     private clientService: ClientService,
     private _modalService: BsModalService,
-    private sanitizer: DomSanitizer,
-    private fileHandlerService: FileHandlerService
+    private sanitizer: DomSanitizer
   ) {
     super(injector)
 
@@ -509,26 +507,14 @@ export class TimesheetDetailComponent extends PagedListingComponentBase<Timeshee
       return;
     }
 
-    const dialogRef = this.dialog.open(ExportModalLoadingComponent, {
-      disableClose: true
-    });
-
-    this.timesheetProjectService.exportAcceptanceReport(item.id, language)
-      .pipe(
-        takeUntil(dialogRef.beforeClosed()),
-        finalize(() => dialogRef.close())
-      )
+    this.timesheetProjectService.exportAcceptanceReport(item.id, language, this.meId)
       .subscribe(response => {
-        const file = response && response.result;
-        if (!file || !file.base64 || !file.fileName) {
-          abp.notify.error('Failed to receive the Acceptance Report file.');
+        const exportId = response && response.result && response.result.exportId;
+        if (!exportId) {
+          abp.notify.error('Failed to queue the Acceptance Report.');
           return;
         }
-        this.fileHandlerService.downloadFile(
-          file.base64,
-          file.fileName,
-          file.fileType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-        abp.notify.success('Export Acceptance Report Successfully!');
+        this.dialog.open(ExportModalLoadingComponent, { data: { exportId } });
       }, () => {
       });
   }

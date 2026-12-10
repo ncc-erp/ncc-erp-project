@@ -95,6 +95,15 @@ namespace ProjectManagement.UploadFilesService
 
             return filePath;
         }
+
+        public async Task<string> UploadAcceptanceReportFileAsync(IFormFile file, string exportId, string fileName)
+        {
+            CheckValidFile(file, new[] { "docx" });
+            var folder = $"{ConstantUploadFile.UPLOAD_FOLDER}/{ConstantUploadFile.ACCEPTANCE_REPORT_FOLDER}/{exportId}";
+            UploadFile.CreateFolderIfNotExists(folder);
+            await UploadFile.UploadFileAsync(folder, file, fileName);
+            return $"{folder}/{fileName}";
+        }
     }
     }
 

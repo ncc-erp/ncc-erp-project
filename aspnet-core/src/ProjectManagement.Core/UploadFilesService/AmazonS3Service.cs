@@ -99,5 +99,10 @@ namespace ProjectManagement.UploadFilesService
             return await UploadFileAsync(file, ConstantUploadFile.AllowPunishmentFileTypes, filePath);
         }
 
+        public async Task<string> UploadAcceptanceReportFileAsync(IFormFile file, string exportId, string fileName)
+        {
+            var filePath = $"{AppConsts.APP_NAME}/{ConstantUploadFile.ACCEPTANCE_REPORT_FOLDER}/{exportId}/{fileName}";
+            return await UploadFileAsync(file, new[] { "docx" }, filePath);
+        }
     }
 }

@@ -17,6 +17,6 @@ namespace ProjectManagement.UploadFilesService
         Task<byte[]> DownloadFileAsync(string filePath);
 
         Task<string> UploadPunishmentFileAsync(IFormFile file, string tenantName, string fileName);
-
+        Task<string> UploadAcceptanceReportFileAsync(IFormFile file, string exportId, string fileName);
     }
 }

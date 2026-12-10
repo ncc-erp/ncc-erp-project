@@ -1,4 +1,4 @@
-﻿
+
 using Abp.Application.Services;
 using Abp.Dependency;
 using Microsoft.AspNetCore.Http;
@@ -84,5 +84,14 @@ namespace ProjectManagement.UploadFilesService
             return await _fileService.DownloadFileAsync(filePath);
         }
 
+        public async Task<string> UploadAcceptanceReportFileAsync(IFormFile file, string exportId, string fileName)
+        {
+            return await _fileService.UploadAcceptanceReportFileAsync(file, exportId, fileName);
+        }
+
+        public Task<byte[]> DownloadAcceptanceReportFileAsync(string filePath)
+        {
+            return _fileService.DownloadFileAsync(filePath);
+        }
     }
 }

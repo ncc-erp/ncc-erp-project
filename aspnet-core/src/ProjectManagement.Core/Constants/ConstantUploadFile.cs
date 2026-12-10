@@ -21,5 +21,6 @@ namespace ProjectManagement.Constants
         public const string TIMESHEET_FOLDER = "timesheets";
         public const string UPLOAD_FOLDER = "uploads";
         public const string PUNISHMENT_FOLDER = "punishment";
+        public const string ACCEPTANCE_REPORT_FOLDER = "acceptance-reports";
     }
 }

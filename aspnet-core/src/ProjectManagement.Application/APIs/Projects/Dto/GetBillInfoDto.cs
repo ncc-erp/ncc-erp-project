@@ -16,6 +16,9 @@ namespace ProjectManagement.APIs.Projects.Dto
         public bool isActive { get; set; }
         public bool isExpose { get; set; }
         public string FullName { get; set; }
+        public string AccountName { get; set; }
+        // Name the client is billed under (the "Charge Name" of the bill); falls back to the resource name when it is not set.
+        public string BillAccountName => string.IsNullOrEmpty(AccountName) ? FullName : AccountName;
     }
 
     public class ResourceInfo

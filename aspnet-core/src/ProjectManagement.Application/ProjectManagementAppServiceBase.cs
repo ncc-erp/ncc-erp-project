@@ -13,6 +13,7 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using ProjectManagement.Configuration;
+using ProjectManagement.Utils;
 using Abp.UI;
 using Microsoft.AspNetCore.Http;
 
@@ -88,7 +89,7 @@ namespace ProjectManagement
         {
             var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
             var securityCodeHeader = HttpContextAccessor.HttpContext?.Request.Headers["X-Secret-Key"].ToString();
-            return !string.IsNullOrEmpty(secretCode) && secretCode == securityCodeHeader;
+            return HashingUtils.SecretEquals(secretCode, securityCodeHeader);
         }
 
         protected void CheckSecurityCode()

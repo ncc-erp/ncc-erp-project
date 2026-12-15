@@ -52,7 +52,7 @@ namespace ProjectManagement.APIs.ProjectProcessResults
             _commonManager = commonManager;
         }
 
-        [AbpAuthorize()]
+        [AbpAuthorize(PermissionNames.Audits_Results_Edit)]
         [HttpPost]
         public async Task<CreateProjectProcessResultDto> Create(CreateProjectProcessResultDto input)
         {
@@ -128,6 +128,7 @@ namespace ProjectManagement.APIs.ProjectProcessResults
            }
    */
 
+        [AbpAuthorize(PermissionNames.Audits_Results_Edit)]
         public async Task<UpdateProjectProcessCriteriaDto> AddProcessCriteriasToProjectProcessCriteriaResult(UpdateProjectProcessCriteriaDto input)
         {
             ValidExistProject(input.ProjectId, null);
@@ -235,6 +236,8 @@ namespace ProjectManagement.APIs.ProjectProcessResults
             return finalRes;
         }
 
+        // Note is rich text shown to other users: writing it needs the same right as UpdateNote.
+        [AbpAuthorize(PermissionNames.Audits_Results_Edit)]
         [HttpPut]
         public async Task<UpDateProjectProcessResultDto> Udpate(UpDateProjectProcessResultDto input)
         {
@@ -251,6 +254,7 @@ namespace ProjectManagement.APIs.ProjectProcessResults
             return input;
         }
 
+        [AbpAuthorize(PermissionNames.Audits_Results_Edit)]
         public async Task<UpDateProjectProcessCriteriaResultDto> UpdateProjectCriteriaResult(UpDateProjectProcessCriteriaResultDto input)
         {
             var projectCriteriaResult = await WorkScope.GetAsync<ProjectProcessCriteriaResult>(input.Id);

@@ -53,12 +53,10 @@ export class LoginComponent extends AppComponentBase {
     return this._sessionService.tenantId > 0;
   }
 
+  // Self-registration is closed on the server (Account/Register requires Admin.Users.Create):
+  // accounts come from the HRM sync, so the Register link is never shown.
   get isSelfRegistrationAllowed(): boolean {
-    if (!this._sessionService.tenantId) {
-      return false;
-    }
-
-    return true;
+    return false;
   }
 
   login(): void {

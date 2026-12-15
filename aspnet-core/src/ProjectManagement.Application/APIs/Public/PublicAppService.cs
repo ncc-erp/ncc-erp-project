@@ -154,10 +154,7 @@ namespace ProjectManagement.APIs.Public
         [HttpGet]
         public async Task<IActionResult> GetAllProjects()
         {
-            var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = _httpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
-            if (secretCode != securityCodeHeader)
+            if (!IsValidSecurityCode())
             {
                 return new BadRequestObjectResult("You do not have permission to retrieve projects.");
             }
@@ -172,10 +169,7 @@ namespace ProjectManagement.APIs.Public
         [HttpGet]
         public async Task<ActionResult<List<Project>>> GetAllClients()
         {
-            var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = _httpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
-            if (secretCode != securityCodeHeader)
+            if (!IsValidSecurityCode())
             {
                 return new BadRequestObjectResult("You do not have permission to retrieve clients.");
             }
@@ -396,10 +390,7 @@ namespace ProjectManagement.APIs.Public
         [HttpGet]
         public async Task<IActionResult> GetMyProjects(string mezonUserId)
         {
-            var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = _httpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
-            if (secretCode != securityCodeHeader)
+            if (!IsValidSecurityCode())
             {
                 return new BadRequestObjectResult("You do not have permission to retrieve projects.");
             }
@@ -423,10 +414,7 @@ namespace ProjectManagement.APIs.Public
         [HttpPost]
         public async Task<IActionResult> UpdateDailyMeetings([FromBody] WeeklyReportDto input)
         {
-            var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = _httpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
-            if (secretCode != securityCodeHeader)
+            if (!IsValidSecurityCode())
             {
                 return new BadRequestObjectResult("You do not have permission to retrieve projects.");
             }

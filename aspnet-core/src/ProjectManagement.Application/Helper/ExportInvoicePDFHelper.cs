@@ -3,6 +3,7 @@ using ProjectManagement.Services.Timesheet.Dto;
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Text;
 
 namespace ProjectManagement.Helper
@@ -13,6 +14,13 @@ namespace ProjectManagement.Helper
         public ExportInvoicePDFHelper(IWebHostEnvironment webHostEnvironment)
         {
             this._hostingEnvironment = webHostEnvironment;
+        }
+
+        // Client, project, user and payment texts are entered by users and the invoice HTML is rendered (and printed)
+        // as-is in the browser, so every text value must be HTML-encoded before it is put in the template.
+        private static string Html(string value)
+        {
+            return WebUtility.HtmlEncode(value ?? string.Empty);
         }
 
         public FileExportInvoiceDto ExportInvoiceDataPdf(InvoiceData data)
@@ -45,10 +53,10 @@ namespace ProjectManagement.Helper
                 builder.Append($@"
                 <tr class='row14'>
                     <td class='column0'>&nbsp;</td>
-                    <td class='column1 style17{evenClass} null'>{tsUser.FullName}</td>
-                    <td class='column2 style29{evenClass} null'>{tsUser.ProjectName}</td>
+                    <td class='column1 style17{evenClass} null'>{Html(tsUser.FullName)}</td>
+                    <td class='column2 style29{evenClass} null'>{Html(tsUser.ProjectName)}</td>
                     <td class='column3 style29{evenClass} null'>{tsUser.BillRateDisplay.ToString("N2", CultureInfo.InvariantCulture)}</td>
-                    <td class='column4 style29{evenClass} null'>{tsUser.CurrencyName}/{tsUser.ChargeTypeDisplay}</td>
+                    <td class='column4 style29{evenClass} null'>{Html(tsUser.CurrencyName)}/{Html(tsUser.ChargeTypeDisplay)}</td>
                     <td class='column5 style29{evenClass} null'>{totalWorkingDay.ToString("N2", CultureInfo.InvariantCulture)}</td>
                     <td class='column6 style29{evenClass} null' style='text-align: right;'>{totalLineTotal.ToString("N2", CultureInfo.InvariantCulture)}</td>
                     <td class='column7'>&nbsp;</td>
@@ -73,10 +81,10 @@ namespace ProjectManagement.Helper
                     builder.Append($@"
                     <tr class='row14'>
                         <td class='column0'>&nbsp;</td>
-                        <td class='column1 style17{evenClass} null'>{$"{tsUser.FullName} ({ot.OtType})"}</td>
-                        <td class='column2 style29{evenClass} null'>{tsUser.ProjectName}</td>
+                        <td class='column1 style17{evenClass} null'>{Html($"{tsUser.FullName} ({ot.OtType})")}</td>
+                        <td class='column2 style29{evenClass} null'>{Html(tsUser.ProjectName)}</td>
                         <td class='column3 style29{evenClass} null'>{otBillRate.ToString("N2", CultureInfo.InvariantCulture)}</td>
-                        <td class='column4 style29{evenClass} null'>{tsUser.CurrencyName}/{tsUser.ChargeTypeDisplay}</td>
+                        <td class='column4 style29{evenClass} null'>{Html(tsUser.CurrencyName)}/{Html(tsUser.ChargeTypeDisplay)}</td>
                         <td class='column5 style29{evenClass} null'>{workingDayOt.ToString("N2", CultureInfo.InvariantCulture)}</td>
                         <td class='column6 style29{evenClass} null' style='text-align: right;'>{lineTotalOt.ToString("N2", CultureInfo.InvariantCulture)}</td>
                         <td class='column7'>&nbsp;</td>
@@ -84,7 +92,7 @@ namespace ProjectManagement.Helper
                     sumLineTotal += lineTotalOt;
                     rowIndex++;
                 }
-                currencyName = tsUser.CurrencyName;
+                currencyName = Html(tsUser.CurrencyName);
             }
 
 
@@ -92,16 +100,17 @@ namespace ProjectManagement.Helper
             double invoiceTotal = totalNet + data.Info.TransferFee - (data.Info.Discount * totalNet) / 100;
 
             long invoiceNumberHTML = data.Info.InvoiceNumber;
-            string invoiceDateHTML = data.Info.InvoiceDateStr();
+            string invoiceDateHTML = Html(data.Info.InvoiceDateStr());
             string invoiceTotalHTML = invoiceTotal.ToString("N2", CultureInfo.InvariantCulture);
-            string paymentDueByHTML = data.Info.PaymentDueByStr();
-            string clientNameHTML = data.Info.ClientName;
-            string clientAddressHTML = data.Info.ClientAddress;
+            string paymentDueByHTML = Html(data.Info.PaymentDueByStr());
+            string clientNameHTML = Html(data.Info.ClientName);
+            string clientAddressHTML = Html(data.Info.ClientAddress);
             string totalNetHTML = totalNet.ToString("N2", CultureInfo.InvariantCulture);
             float discountHTML = data.Info.Discount;
             string lineTotalDiscountHTML = ((data.Info.Discount * totalNet) / 100).ToString("N2", CultureInfo.InvariantCulture);
             string transferFeeHTML = (data.Info.TransferFee).ToString("N2", CultureInfo.InvariantCulture);
-            string arrPaymentInfoHTML = data.Info.PaymentInfo.Replace("\n", "</br>");
+            // Encode first, then turn the line breaks into <br>: only the tags added here end up as HTML.
+            string arrPaymentInfoHTML = Html(data.Info.PaymentInfo).Replace("\n", "</br>");
 
             header.Append($@"<!DOCTYPE html  '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
 <html>

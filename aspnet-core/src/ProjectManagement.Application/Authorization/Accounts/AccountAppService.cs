@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using Abp.Authorization;
 using Abp.Configuration;
 using Abp.Zero.Configuration;
 using ProjectManagement.Authorization.Accounts.Dto;
@@ -35,6 +36,10 @@ namespace ProjectManagement.Authorization.Accounts
             return new IsTenantAvailableOutput(TenantAvailabilityState.Available, tenant.Id);
         }
 
+        // Self-registration is closed: accounts are created by the HRM sync or by an admin (User/Create).
+        // Left open, anyone could create an active account (just by sending an Abp.TenantId header) and then call
+        // every endpoint that only requires a login.
+        [AbpAuthorize(PermissionNames.Admin_Users_Create)]
         public async Task<RegisterOutput> Register(RegisterInput input)
         {
             var user = await _userRegistrationManager.RegisterAsync(

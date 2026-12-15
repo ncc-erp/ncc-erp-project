@@ -42,6 +42,12 @@ namespace ProjectManagement.Roles
             _userManager = userManager;
             _workScope = workScope;
             _userRoleRepository = userRoleRepository;
+
+            // Without these, CheckCreatePermission/CheckUpdatePermission/CheckDeletePermission check nothing and any
+            // holder of the view permission Admin.Roles could change roles.
+            CreatePermissionName = PermissionNames.Admin_Roles_Create;
+            UpdatePermissionName = PermissionNames.Admin_Roles_Edit;
+            DeletePermissionName = PermissionNames.Admin_Roles_Delete;
         }
 
         [AbpAuthorize(PermissionNames.Admin_Roles_Create)]
@@ -85,6 +91,7 @@ namespace ProjectManagement.Roles
             return input;
         }
 
+        [AbpAuthorize(PermissionNames.Admin_Roles_Delete)]
         public override async Task DeleteAsync(EntityDto<int> input)
         {
             CheckDeletePermission();
@@ -148,6 +155,7 @@ namespace ProjectManagement.Roles
             };
         }
 
+        [AbpAuthorize(PermissionNames.Admin_Roles_Edit)]
         public async Task<RolePermissionDto> ChangeRolePermission(RolePermissionDto input)
         {
             CheckUpdatePermission();
@@ -189,7 +197,9 @@ namespace ProjectManagement.Roles
             return allUsers;
         }
 
+        // Adding/removing role members changes what users can do: same right as editing the role.
         [HttpGet]
+        [AbpAuthorize(PermissionNames.Admin_Roles_Edit)]
         public async Task<string> RemoveUserFromOutRole(long Id)
         {
             await _userRoleRepository.DeleteAsync(Id);
@@ -197,6 +207,7 @@ namespace ProjectManagement.Roles
         }
 
         [HttpPost]
+        [AbpAuthorize(PermissionNames.Admin_Roles_Edit)]
         public async Task<string> AddUserIntoRole(CreateUserRoleDto input)
         {
             await _userRoleRepository.InsertAsync(new UserRole

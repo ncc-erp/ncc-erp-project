@@ -53,7 +53,7 @@ namespace ProjectManagement.APIs.ProjectProcessCriteriaResults
         //    await WorkScope.InsertRangeAsync(listInput);
         //}
 
-        [AbpAuthorize()]
+        [AbpAuthorize(PermissionNames.Audits_Results_Delete)]
         [HttpDelete]
         public async Task DeleteProjectProcessCriteriaResult(long Id)
         {
@@ -197,7 +197,7 @@ namespace ProjectManagement.APIs.ProjectProcessCriteriaResults
         //    return result;
         //}
 
-        [AbpAuthorize()]
+        [AbpAuthorize(PermissionNames.Audits_Results_Edit)]
         public async Task<GetProjectProcessCriteriaResultDto> UpdateProjectProcessCriteriaResult(UpdateProjectProcessCriteriaResultDto input)
         {
             var prjPCR = await WorkScope.GetAsync<ProjectProcessCriteriaResult>(input.Id);

@@ -99,6 +99,11 @@ namespace ProjectManagement.Users
             _settingManager = settingManager;
             _httpContextAccessor = httpContextAccessor;
             _uploadFileService = uploadFileService;
+
+            // The inherited GetAll/Get endpoints return every user's details. Without a permission they were open
+            // to any logged-in account, even one with no permission at all. Same right as GetAllPaging (Users page).
+            GetAllPermissionName = PermissionNames.Admin_Users;
+            GetPermissionName = PermissionNames.Admin_Users;
         }
 
 
@@ -248,6 +253,18 @@ namespace ProjectManagement.Users
         {
             CheckCreatePermission();
 
+            if (input.RoleNames != null && input.RoleNames.Length > 0)
+            {
+                // Admin.Users.Create alone must not let a user hand out roles, e.g. create an Admin account.
+                await PermissionChecker.AuthorizeAsync(PermissionNames.Admin_Users_UpdateRole);
+            }
+
+            return await CreateUserAsync(input);
+        }
+
+        // Also used by the HRM sync, which always creates users with the EMPLOYEE role.
+        private async Task<UserDto> CreateUserAsync(CreateUserDto input)
+        {
             var user = ObjectMapper.Map<User>(input);
 
             user.TenantId = AbpSession.TenantId;
@@ -325,8 +342,11 @@ namespace ProjectManagement.Users
 
                 CheckErrors(await _userManager.UpdateAsync(user));
 
-                if (input.RoleNames != null)
+                // The edit dialog always sends the user's current roles; only an actual change needs the role permission,
+                // so Admin.Users.Edit alone cannot grant roles (e.g. Admin to oneself).
+                if (input.RoleNames != null && await IsRoleChangeRequested(user.Id, input.RoleNames))
                 {
+                    await PermissionChecker.AuthorizeAsync(PermissionNames.Admin_Users_UpdateRole);
                     CheckErrors(await _userManager.SetRolesAsync(user, input.RoleNames));
                 }
             }
@@ -655,6 +675,7 @@ namespace ProjectManagement.Users
         }
 
         [HttpPost]
+        [AbpAuthorize(PermissionNames.Admin_Users_Create)]
         public async Task<Object> ImportUserFromFile([FromForm] FileInputDto input)
         {
             if (input == null)
@@ -906,29 +927,8 @@ namespace ProjectManagement.Users
             return input;
         }
 
-        public async Task<long?> GetKomuIdUpdateIfEmpty(User user)
-        {
-            if (user.KomuUserId.HasValue)
-            {
-                return user.KomuUserId.Value;
-            }
-
-            var userName = UserHelper.GetUserName(user.EmailAddress);
-
-            user.KomuUserId = await _komuService.GetKomuUserId(new KomuUserDto
-            {
-                Username = userName,
-            });
-
-            if (user.KomuUserId.HasValue)
-            {
-                await _userManager.UpdateAsync(user);
-                return user.KomuUserId;
-            }
-
-            return null;
-        }
-
+        // Used by the HRM sync (AutoUpdateUserFromHRM); exposed only to the same permission.
+        [AbpAuthorize(PermissionNames.Admin_Users_SyncDataFromHrm)]
         public async Task<long?> UpdateKomuId(long userId)
         {
             var user = await _userManager.GetUserByIdAsync(userId);
@@ -1013,7 +1013,25 @@ namespace ProjectManagement.Users
                 RoleNames = new string[] { "EMPLOYEE" }
             };
 
-            return await CreateAsync(createUser);
+            return await CreateUserAsync(createUser);
+        }
+
+        /// <summary>True when roleNames is not the set of roles the user has now.</summary>
+        private async Task<bool> IsRoleChangeRequested(long userId, string[] roleNames)
+        {
+            var requestedRoles = roleNames
+                .Where(s => !string.IsNullOrEmpty(s))
+                .Select(s => s.ToUpperInvariant())
+                .Distinct()
+                .ToList();
+
+            var currentRoles = await (from ur in _workScope.GetAll<UserRole, long>().Where(s => s.UserId == userId)
+                                      join r in _roleManager.Roles on ur.RoleId equals r.Id
+                                      select r.NormalizedName)
+                                      .Distinct()
+                                      .ToListAsync();
+
+            return requestedRoles.Count != currentRoles.Count || requestedRoles.Except(currentRoles).Any();
         }
         private NameSplitDto SplitUsername(string fullName)
         {
@@ -1039,7 +1057,7 @@ namespace ProjectManagement.Users
             var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
             var header = _httpContextAccessor.HttpContext.Request.Headers;
             var securityCodeHeader = header["X-Secret-Key"].ToString();
-            return !string.IsNullOrEmpty(secretCode) && secretCode == securityCodeHeader;
+            return HashingUtils.SecretEquals(secretCode, securityCodeHeader);
         }
         private async Task UpdateInfomationFromHRM(User user)
         {

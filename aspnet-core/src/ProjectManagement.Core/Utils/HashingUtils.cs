@@ -25,6 +25,27 @@ namespace ProjectManagement.Utils
             }
         }
 
+        /// <summary>
+        /// Compares a received secret (e.g. the X-Secret-Key header) with the configured one in constant time:
+        /// both are hashed first, so the time taken depends neither on where they differ nor on the secret's length,
+        /// and the secret cannot be guessed character by character from response times.
+        /// An empty configured secret never matches.
+        /// </summary>
+        public static bool SecretEquals(string expectedSecret, string providedSecret)
+        {
+            if (string.IsNullOrEmpty(expectedSecret) || providedSecret == null)
+            {
+                return false;
+            }
+
+            using (var sha256 = SHA256.Create())
+            {
+                var expectedHash = sha256.ComputeHash(Encoding.UTF8.GetBytes(expectedSecret));
+                var providedHash = sha256.ComputeHash(Encoding.UTF8.GetBytes(providedSecret));
+                return CryptographicOperations.FixedTimeEquals(expectedHash, providedHash);
+            }
+        }
+
         public static string HEX(byte[] data)
         {
             return BitConverter.ToString(data).Replace("-", "").ToLower();

@@ -18,10 +18,7 @@ namespace ProjectManagement.APIs.PmAssistantBot
         [HttpGet]
         public async Task<IActionResult> GetKnowledgeBase([FromQuery] long projectId)
         {
-            var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = HttpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
-            if (string.IsNullOrWhiteSpace(secretCode) || secretCode != securityCodeHeader)
+            if (!IsValidSecurityCode())
             {
                 return new BadRequestObjectResult("You do not have permission to retrieve the project Knowledge Base.");
             }
@@ -47,10 +44,7 @@ namespace ProjectManagement.APIs.PmAssistantBot
         [HttpGet]
         public async Task<IActionResult> GetPmManualWeeklyReport([FromQuery] PmManualWeeklyReportInput input)
         {
-            var secretCode = SettingManager.GetSettingValue(AppSettingNames.SecurityCode);
-            var header = HttpContextAccessor.HttpContext.Request.Headers;
-            var securityCodeHeader = header["X-Secret-Key"].ToString();
-            if (secretCode != securityCodeHeader)
+            if (!IsValidSecurityCode())
             {
                 return new BadRequestObjectResult("You do not have permission to retrieve weekly criteria notes.");
             }

@@ -176,6 +176,7 @@ namespace ProjectManagement.APIs.Projects
                                         isActive = b.isActive,
                                         isExpose = b.isExpose,
                                         FullName = b.User.FullName,
+                                        AccountName = b.AccountName,
                                     }).ToList() : null,
 
                             CurrentResources = qProjectUser
@@ -421,9 +422,16 @@ namespace ProjectManagement.APIs.Projects
         }
 
         [HttpPut]
+        [AbpAuthorize(PermissionNames.Projects_OutsourcingProjects_ProjectDetail_TabProjectDescription_Edit,
+            PermissionNames.Projects_ProductProjects_ProjectDetail_TabProjectDescription_Edit,
+            PermissionNames.Projects_TrainingProjects_ProjectDetail_TabProjectDescription_Edit)]
         public async Task<ProjectDetailDto> UpdateProjectDetail(ProjectDetailDto input)
         {
             var project = await WorkScope.GetAsync<Project>(input.ProjectId);
+            await CheckProjectPermissionByType(project.ProjectType,
+                new[] { PermissionNames.Projects_OutsourcingProjects_ProjectDetail_TabProjectDescription_Edit },
+                new[] { PermissionNames.Projects_ProductProjects_ProjectDetail_TabProjectDescription_Edit },
+                new[] { PermissionNames.Projects_TrainingProjects_ProjectDetail_TabProjectDescription_Edit });
 
             var projectTechnologies = await WorkScope.GetAll<ProjectTechnology>().Where(x => x.ProjectId == input.ProjectId).ToListAsync();
             var currentProjectTechnologiesId = projectTechnologies.Select(x => x.TechnologyId);
@@ -449,6 +457,20 @@ namespace ProjectManagement.APIs.Projects
 
             await WorkScope.UpdateAsync(ObjectMapper.Map<ProjectDetailDto, Project>(input, project));
             return input;
+        }
+
+        /// <summary>
+        /// Create/Update/UpdateProjectDetail serve the outsourcing, product and training project pages, so the
+        /// caller must hold one of the permissions of the page the project belongs to (by its type).
+        /// </summary>
+        private async Task CheckProjectPermissionByType(ProjectType projectType,
+            string[] outsourcingPermissions, string[] productPermissions, string[] trainingPermissions)
+        {
+            var permissions = projectType == ProjectType.PRODUCT ? productPermissions
+                : projectType == ProjectType.TRAINING ? trainingPermissions
+                : outsourcingPermissions;
+
+            await PermissionChecker.AuthorizeAsync(false, permissions);
         }
 
         private bool UserHasRole(long userId, string roleName)
@@ -519,7 +541,13 @@ namespace ProjectManagement.APIs.Projects
             return await _timesheetService.ChangePmOfProject(code, emailPM);
         }
 
+        // Creating a project also grants the PM role to input.PmId (AddRolePMForUser), so it must never be open
+        // to any logged-in user. The outsourcing create dialog lets the user pick any project type, so any of the
+        // project create permissions is accepted here.
         [HttpPost]
+        [AbpAuthorize(PermissionNames.Projects_OutsourcingProjects_Create,
+            PermissionNames.Projects_ProductProjects_Create,
+            PermissionNames.Projects_TrainingProjects_Create)]
         public async Task<string> Create(ProjectDto input)
         {
             var isExist = await WorkScope.GetAll<Project>().AnyAsync(x => x.Name == input.Name || x.Code == input.Code);
@@ -606,10 +634,22 @@ namespace ProjectManagement.APIs.Projects
             return await _resourceManager.GetWorkingUsersOfProject(projectId);
         }
 
+        // Called by the list edit dialog and by the General tab of outsourcing, product and training projects.
+        // Changing the PM also grants the PM role, so the caller needs edit rights on this type of project.
         [HttpPut]
+        [AbpAuthorize(PermissionNames.Projects_OutsourcingProjects_Edit,
+            PermissionNames.Projects_OutsourcingProjects_ProjectDetail_TabGeneral_Edit,
+            PermissionNames.Projects_ProductProjects_Edit,
+            PermissionNames.Projects_ProductProjects_ProjectDetail_TabGeneral_Edit,
+            PermissionNames.Projects_TrainingProjects_Edit,
+            PermissionNames.Projects_TrainingProjects_ProjectDetail_TabGeneral_Edit)]
         public async Task<string> Update(ProjectDto input)
         {
             var project = await WorkScope.GetAsync<Project>(input.Id);
+            await CheckProjectPermissionByType(project.ProjectType,
+                new[] { PermissionNames.Projects_OutsourcingProjects_Edit, PermissionNames.Projects_OutsourcingProjects_ProjectDetail_TabGeneral_Edit },
+                new[] { PermissionNames.Projects_ProductProjects_Edit, PermissionNames.Projects_ProductProjects_ProjectDetail_TabGeneral_Edit },
+                new[] { PermissionNames.Projects_TrainingProjects_Edit, PermissionNames.Projects_TrainingProjects_ProjectDetail_TabGeneral_Edit });
 
             var isDuplicateNameOrCode = await WorkScope.GetAll<Project>()
                 .AnyAsync(x => x.Id != input.Id && (x.Name == input.Name || x.Code == input.Code));
